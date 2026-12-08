@@ -1,0 +1,91 @@
+// resultView.jsx
+// -----------------------------------------------------------------------------
+// The end of a game: score, share text, and what the dish was.
+// Props:
+//   finished, won, isDaily
+//   scoreText  -> "$46"
+//   shareText  -> emoji summary to paste to friends
+//   copied     -> true right after "Copy" was clicked
+//   dish       -> { title, image, summary, sourceUrl }
+//   onCopyShare(), onBackToBoard(), onPlayFree(), onLeaderboard()
+// -----------------------------------------------------------------------------
+export function ResultView(props) {
+  function copyClickedACB() {
+    props.onCopyShare();
+  }
+  function backClickedACB() {
+    props.onBackToBoard();
+  }
+  function freeClickedACB() {
+    props.onPlayFree();
+  }
+  function leaderboardClickedACB() {
+    props.onLeaderboard();
+  }
+
+  if (!props.finished) {
+    return (
+      <div className="page">
+        <p className="panel">Your game isn't finished yet.</p>
+        <button className="btn-main mt-4 w-full" onClick={backClickedACB}>
+          Back to the game
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="page flex flex-col gap-5">
+      <section
+        className={
+          "border-3 border-ink p-5 text-white shadow-[5px_5px_0_var(--color-ink)] " + (props.won ? "bg-hit" : "bg-miss")
+        }
+      >
+        <p className="caps">{props.won ? "Solved" : "Not solved"}</p>
+        <p className="text-6xl font-black tracking-tighter">{props.scoreText}</p>
+        <p className="caps">score</p>
+      </section>
+
+      <section className="panel">
+        <p className="caps">The dish was</p>
+        <h1 className="title mt-1">{props.dish.title}</h1>
+        {props.dish.image && (
+          <img className="mt-3 aspect-video w-full border-3 border-ink object-cover" src={props.dish.image} alt="" />
+        )}
+        <p className="mt-3 line-clamp-4 text-sm">{props.dish.summary}</p>
+        {props.dish.sourceUrl && (
+          <a className="caps mt-2 inline-block underline" href={props.dish.sourceUrl} target="_blank" rel="noreferrer">
+            Full recipe ↗
+          </a>
+        )}
+      </section>
+
+      <section>
+        <pre className="border-3 border-ink bg-white p-3 font-mono whitespace-pre-wrap">{props.shareText}</pre>
+        <button className="btn-main mt-2 w-full" onClick={copyClickedACB}>
+          {props.copied ? "Copied ✓" : "Copy result"}
+        </button>
+      </section>
+
+      <div className="grid grid-cols-2 gap-2">
+        <button className="btn-plain" onClick={backClickedACB}>
+          All tiles
+        </button>
+        {props.isDaily ? (
+          <button className="btn-plain" onClick={leaderboardClickedACB}>
+            Leaderboard
+          </button>
+        ) : (
+          <button className="btn-plain" onClick={freeClickedACB}>
+            Play again
+          </button>
+        )}
+      </div>
+      {props.isDaily && (
+        <button className="caps text-center underline" onClick={freeClickedACB}>
+          New dish tomorrow · practise in free play →
+        </button>
+      )}
+    </div>
+  );
+}

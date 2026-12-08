@@ -1,0 +1,83 @@
+// dailyDishSource.js
+// -----------------------------------------------------------------------------
+// "Same dish for everyone today", cached in Firestore.
+//
+// Firestore layout:   dailyDishes/{dateKey}  ->  { dish, createdAt }
+//
+// 1. Look in Firestore. If someone already played today, the dish is there:
+//    no Spoonacular calls needed (saves our API quota, and is faster).
+// 2. If not, we are the first player today. Pick a random dish from our own
+//    database that has never been a daily dish (all old daily dishes are in
+//    dailyDishes). No API call. (Only if NO dish is ready yet, e.g. on a
+//    brand-new database, we fetch one from Spoonacular.)
+//    The save uses a TRANSACTION: if two players are "first" at the same
+//    moment, only one dish is stored and both end up with that one.
+// 3. Then, in the background, the daily database builder runs (see
+//    dishCacheSource.buildDishDatabase). It only really works for the first
+//    player of the day.
+// -----------------------------------------------------------------------------
+import { collection, doc, getDoc, getDocs, runTransaction, serverTimestamp } from "firebase/firestore";
+import { db } from "./firebaseApp.js";
+import { fetchDishById } from "./foodSource.js";
+import { rememberDish, getDishList, getSavedDish, buildDishDatabase } from "./dishCacheSource.js";
+import { pickDish } from "../model/gameLogic.js";
+
+// Ids of every dish that has already been a daily dish.
+function getUsedDishIds() {
+  function toIdCB(docSnapshot) {
+    return docSnapshot.data().dish.id;
+  }
+  function toIdsACB(snapshot) {
+    return snapshot.docs.map(toIdCB);
+  }
+  return getDocs(collection(db, "dailyDishes")).then(toIdsACB);
+}
+
+// A dish that has never been a daily dish before.
+function chooseNewDailyDish() {
+  const anyDish = { cuisine: "", diet: "" };
+  function pickACB(results) {
+    const list = results[0];
+    const usedIds = results[1];
+    // if every dish has been used, repeats are allowed again
+    const choice = pickDish(list, usedIds, anyDish, Math.random()) || pickDish(list, [], anyDish, Math.random());
+    if (choice) return getSavedDish(choice.id);
+    // Brand-new database: nothing is ready yet, so fetch one dish (2 requests).
+    if (list.length === 0) throw new Error("The dish database is empty. Try again in a minute!");
+    const fallback = list[Math.floor(Math.random() * list.length)];
+    return fetchDishById(fallback.id).then(function saveACB(dish) {
+      rememberDish(dish).catch(console.error);
+      return dish;
+    });
+  }
+  return Promise.all([getDishList(), getUsedDishIds()]).then(pickACB);
+}
+
+export function getDailyDish(dateKey) {
+  const dishRef = doc(db, "dailyDishes", dateKey);
+
+  function saveIfStillMissing(dish) {
+    function transactionCB(transaction) {
+      function decideACB(snapshot) {
+        if (snapshot.exists()) return snapshot.data().dish; // someone beat us to it
+        transaction.set(dishRef, { dish, createdAt: serverTimestamp() });
+        return dish;
+      }
+      return transaction.get(dishRef).then(decideACB);
+    }
+    return runTransaction(db, transactionCB);
+  }
+
+  function gotSnapshotACB(snapshot) {
+    if (snapshot.exists()) return snapshot.data().dish;
+    return chooseNewDailyDish().then(saveIfStillMissing);
+  }
+  function thenBuildACB(dish) {
+    // Runs in the background AFTER today's dish is ready, so it never slows
+    // the game down. Only the first player of the day really builds.
+    buildDishDatabase(dateKey).catch(console.error);
+    return dish;
+  }
+
+  return getDoc(dishRef).then(gotSnapshotACB).then(thenBuildACB);
+}

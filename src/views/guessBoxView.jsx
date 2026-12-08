@@ -1,0 +1,81 @@
+// guessBoxView.jsx
+// -----------------------------------------------------------------------------
+// Type a dish name, pick a suggestion, or give up.
+// Giving up ends the game, so the first click only asks "Sure?".
+// Props:
+//   text            -> what is typed (model.guessText)
+//   suggestions     -> [{ id, title }] (may be empty)
+//   disabled        -> true when the game is over (then nothing is shown)
+//   penaltyText     -> "$10"
+//   confirmGiveUp   -> true after the first click on "Give up"
+//   onTextChange(text), onGuess(text, recipeId), onGiveUp(), onCancelGiveUp()
+// -----------------------------------------------------------------------------
+export function GuessBoxView(props) {
+  function textChangedACB(event) {
+    props.onTextChange(event.target.value);
+  }
+  function formSubmittedACB(event) {
+    event.preventDefault(); // don't reload the page
+    props.onGuess(props.text, null);
+  }
+  function giveUpClickedACB() {
+    props.onGiveUp();
+  }
+  function cancelClickedACB() {
+    props.onCancelGiveUp();
+  }
+  function renderSuggestionCB(suggestion) {
+    function suggestionClickedACB() {
+      props.onGuess(suggestion.title, suggestion.id);
+    }
+    return (
+      <li key={suggestion.id} className="border-b-2 border-ink last:border-b-0">
+        <button type="button" className="w-full px-3 py-2 text-left hover:bg-mustard" onClick={suggestionClickedACB}>
+          {suggestion.title}
+        </button>
+      </li>
+    );
+  }
+
+  if (props.disabled) return null; // game over: nothing to guess
+
+  return (
+    <div>
+      <form className="relative flex gap-2" onSubmit={formSubmittedACB}>
+        <input
+          className="field"
+          placeholder="Name the dish..."
+          value={props.text}
+          onChange={textChangedACB}
+          aria-label="Your guess"
+        />
+        <button type="submit" className="btn-main" disabled={!props.text.trim()}>
+          Guess
+        </button>
+        {props.suggestions.length > 0 && (
+          <ul className="absolute left-0 right-0 top-full z-10 mt-1 border-3 border-ink bg-white shadow-[5px_5px_0_var(--color-ink)]">
+            {props.suggestions.map(renderSuggestionCB)}
+          </ul>
+        )}
+      </form>
+
+      <div className="mt-2 flex items-center justify-between text-xs">
+        <span className="text-ink/60">Wrong guess = −{props.penaltyText}</span>
+        {props.confirmGiveUp ? (
+          <span className="flex gap-2">
+            <button className="btn-dark px-2 py-1 text-xs" onClick={giveUpClickedACB}>
+              Give up
+            </button>
+            <button className="btn-plain px-2 py-1 text-xs" onClick={cancelClickedACB}>
+              No
+            </button>
+          </span>
+        ) : (
+          <button className="caps underline" onClick={giveUpClickedACB}>
+            Give up
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}

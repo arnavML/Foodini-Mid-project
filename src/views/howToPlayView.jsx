@@ -1,0 +1,59 @@
+// howToPlayView.jsx
+// -----------------------------------------------------------------------------
+// "How to play" pop-up: shown on a player's first visit and from the "?" button.
+// Props:
+//   budgetText, penaltyText -> "$100", "$10"
+//   clues                   -> [{ emoji, label, priceText }]
+//   onClose()
+// -----------------------------------------------------------------------------
+export function HowToPlayView(props) {
+  function closeClickedACB() {
+    props.onClose();
+  }
+  function backdropClickedACB(event) {
+    if (event.target === event.currentTarget) props.onClose(); // only clicks OUTSIDE the box
+  }
+  function renderClueCB(clue) {
+    return (
+      <li key={clue.label} className="flex justify-between border-b-2 border-ink py-1 last:border-b-0">
+        <span>
+          {clue.emoji} {clue.label}
+        </span>
+        <b>{clue.priceText}</b>
+      </li>
+    );
+  }
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/60 p-4" onClick={backdropClickedACB}>
+      <div
+        className="panel max-h-[90vh] w-full max-w-sm overflow-y-auto"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="how-title"
+      >
+        <h2 id="how-title" className="title">
+          How to play
+        </h2>
+        <ul className="mt-3 flex flex-col gap-2 text-sm">
+          <li>
+            One hidden dish a day, same for everyone. You start with <b>{props.budgetText}</b>.
+          </li>
+          <li className="flex items-center gap-2">
+            <span className="h-5 w-5 shrink-0 border-3 border-ink bg-mustard" /> Ingredient tile. Pricier ingredient =
+            pricier tile.
+          </li>
+          <li className="flex items-center gap-2">
+            <span className="h-5 w-5 shrink-0 border-3 border-ink bg-sky" /> Clue tile. Prices:
+          </li>
+        </ul>
+        <ul className="mt-2 border-3 border-ink bg-paper px-3 py-1 text-sm">{props.clues.map(renderClueCB)}</ul>
+        <p className="mt-3 text-sm">
+          Guess any time. Wrong guess = <b>−{props.penaltyText}</b>. Score = money left.
+        </p>
+        <button className="btn-main mt-4 w-full" onClick={closeClickedACB}>
+          Play
+        </button>
+      </div>
+    </div>
+  );
+}
